@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run ETL unit tests
+        run: pytest -q
+      - name: Write workflow summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          echo '## Retail ETL CI' >> "$GITHUB_STEP_SUMMARY"
+          echo "- Status: $JOB_STATUS" >> "$GITHUB_STEP_SUMMARY"
+          echo '- Check: `pytest -q`' >> "$GITHUB_STEP_SUMMARY"

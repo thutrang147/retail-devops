@@ -1,0 +1,28 @@
+name: Debug OIDC
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: GitHub Environment to bind to this job
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Request and inspect GitHub OIDC claims
+        env:
+          SELECTED_ENVIRONMENT: ${{ inputs.environment }}
+          EXPECTED_CONTEXT: environment
+        run: python3 scripts/oidc_summary.py
