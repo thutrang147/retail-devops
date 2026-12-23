@@ -1,6 +1,9 @@
 name: Setup deployment environment
 description: Install Python and Databricks CLI, then assume a scoped AWS role via OIDC
 inputs:
+  duration-seconds:
+    description: AWS session duration in seconds
+    default: '900'
   aws-region:
     description: AWS region
     required: true
@@ -38,5 +41,5 @@ runs:
         role-to-assume: ${{ inputs.role-arn }}
         aws-region: ${{ inputs.aws-region }}
         role-session-name: deployment-${{ github.run_id }}
-        role-duration-seconds: 900
+        role-duration-seconds: ${{ inputs.duration-seconds }}
         inline-session-policy: ${{ inputs.session-policy }}
