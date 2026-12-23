@@ -1,0 +1,67 @@
+# =============================================================================
+# Declarative Automation Bundle - Databricks FREE EDITION + AWS + GitHub
+#
+# - Free Edition chỉ có 1 workspace -> 3 môi trường tách bằng SCHEMA trong catalog 'workspace'
+# - Dữ liệu vào: S3 -> (GitHub Actions sync) -> volume workspace.retail_landing.orders_raw/<env>/
+# =============================================================================
+bundle:
+  name: retail_devops
+
+include:
+  - resources/*.yml
+
+workspace:
+  # >>> BƯỚC 2.2 TRONG HƯỚNG DẪN: thay bằng URL workspace Free Edition của bạn (không có "/" ở cuối) <<<
+  host: https://dbc-89b17cea-6dd2.cloud.databricks.com
+
+artifacts:
+  retail_devops_whl:
+    type: whl
+    build: python -m build --wheel
+    path: .
+    # Gắn timestamp vào version wheel mỗi lần deploy -> serverless luôn cài bản mới nhất
+    dynamic_version: true
+
+variables:
+  catalog:
+    description: Catalog dùng chung (Free Edition có sẵn catalog 'workspace')
+    default: workspace
+  schema:
+    description: Schema riêng của từng môi trường (Bronze/Silver/Gold)
+  max_drop_rate:
+    description: Ngưỡng tỉ lệ bản ghi bị loại của quality gate
+    default: "0.05"
+
+targets:
+  # ------------------------------------------------------------------ DEV
+  # Deploy từ máy cá nhân. Development mode tự thêm tiền tố vào tên tài nguyên
+  # (job/pipeline: "[dev <user>] ...", schema: "dev_<user>_retail_dev") và pause schedule.
+  dev:
+    mode: development
+    default: true
+    variables:
+      schema: retail_dev
+
+  # ------------------------------------------------------------------ STAGING
+  # Deploy bởi GitHub Actions khi merge vào main. Schedule pause để tiết kiệm quota.
+  staging:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    presets:
+      trigger_pause_status: PAUSED
+    variables:
+      schema: retail_stg
+
+  # ------------------------------------------------------------------ PROD
+  # Deploy bởi GitHub Actions khi có tag vX.Y.Z (+ người duyệt nếu repo public).
+  # Schedule pause mặc định để không tiêu quota Free Edition; bật khi muốn chạy hằng ngày
+  # (đổi PAUSED -> UNPAUSED rồi release phiên bản mới).
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    presets:
+      trigger_pause_status: PAUSED
+    variables:
+      schema: retail_prod

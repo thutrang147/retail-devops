@@ -1,0 +1,25 @@
+name: Rollback prod
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: string
+        description: Previously deployed release (vX.Y.Z)
+        required: true
+      confirmation:
+        type: string
+        description: Type ROLLBACK PROD to redeploy the selected version
+        required: true
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: databricks-free-edition
+  cancel-in-progress: false
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'ROLLBACK PROD'
+    uses: ./.github/workflows/deploy-prod.yml
+    with:
+      tag: ${{ inputs.tag }}
+      rollback: true

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="242" viewBox="0 0 740 242"
+     role="img" aria-labelledby="title description">
+  <title id="title">Quality gate trong lần chạy staging với dữ liệu xấu</title>
+  <desc id="description">Sau khi reset staging và chạy good một lần, thêm file bad cho 20 dòng Bronze và 16 dòng Silver. Tỉ lệ bị loại 4/20 bằng 20%, vượt ngưỡng 5%, nên lần chạy dừng trước khi xuất Gold và ghi marker.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#42566b"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #162e43; text-anchor: middle; }
+      .heading { font-size: 18px; font-weight: 700; text-anchor: start; }
+      .label { font-size: 16px; font-weight: 600; }
+      .detail { font-size: 14px; }
+      .edge { fill: none; stroke: #42566b; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="740" height="242" fill="white"/>
+
+  <g aria-label="Staging · Demo quality gate với dữ liệu xấu">
+    <rect x="12" y="12" width="716" height="117" rx="10" fill="#e7f5f2"/>
+    <text class="heading" x="26" y="38">Staging · Demo quality gate với dữ liệu xấu</text>
+    <g>
+      <rect x="26" y="49" width="211" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="131.5" y="67">Chuẩn bị staging</text>
+      <text class="detail" x="131.5" y="87">Reset rồi chạy good một lần</text>
+      <text class="detail" x="131.5" y="107">Bronze và Silver đều có 10 dòng</text>
+    </g>
+    <path class="edge" d="M237 82 h26"/>
+    <g>
+      <rect x="265" y="49" width="210" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="370" y="67">Chạy CD với file bad</text>
+      <text class="detail" x="370" y="87">Thêm 10 dòng vào Bronze</text>
+      <text class="detail" x="370" y="107">Silver loại 4 dòng lỗi</text>
+    </g>
+    <path class="edge" d="M475 82 h26"/>
+    <g>
+      <rect x="503" y="49" width="211" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="608.5" y="67">validate_gold</text>
+      <text class="detail" x="608.5" y="87">20 dòng Bronze, 16 dòng Silver</text>
+      <text class="detail" x="608.5" y="107">Tỉ lệ loại 4/20 = 20%</text>
+    </g>
+  </g>
+
+  <g aria-label="Kết quả kiểm tra">
+    <path class="edge" d="M609 115 V138 H194 V153"/>
+    <path class="edge" d="M609 138 H546 V153"/>
+    <g>
+      <rect x="26" y="154" width="336" height="76" rx="5" fill="#fcece9" stroke="#879bac"/>
+      <text class="label" x="194" y="177">FAIL · Kết quả của demo</text>
+      <text class="detail" x="194" y="197">20% vượt ngưỡng 5%. Job dừng trước</text>
+      <text class="detail" x="194" y="217">bước xuất Gold và ghi marker staging.</text>
+    </g>
+    <g>
+      <rect x="378" y="154" width="336" height="76" rx="5" fill="#e7f5f2" stroke="#879bac"/>
+      <text class="label" x="546" y="177">PASS · Khi mọi kiểm tra đạt</text>
+      <text class="detail" x="546" y="197">Xuất Gold ra S3 serving rồi ghi</text>
+      <text class="detail" x="546" y="217">staging-passed/&lt;sha&gt;.json cho commit.</text>
+    </g>
+  </g>
+</svg>

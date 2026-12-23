@@ -1,0 +1,14 @@
+{
+  "Rules": [
+    {
+      "ID": "expire-raw-90d",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "orders/"
+      },
+      "Expiration": {
+        "Days": 90
+      }
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+name: Deploy verified version
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      rollback:
+        type: boolean
+        required: true
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  prod:
+    environment: prod
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag }}
+      ARTIFACTS: ${{ vars.ARTIFACTS_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify release destination
+        env:
+          HOST: ${{ vars.DATABRICKS_HOST }}
+          REGION: ${{ vars.AWS_REGION }}
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          set -eu
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$ARTIFACTS" == trangntt343-retail-devops-artifacts ]]
+          [[ "$HOST" == https://dbc-89b17cea-6dd2.cloud.databricks.com ]]
+          [[ "$REGION" == us-east-1 ]]
+          [[ "$ROLE" == arn:aws:iam::541253215789:role/de-lab-devops-databrick-github ]]
+
+      - uses: ./.github/actions/setup-env
+        with:
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          duration-seconds: '1800'
+          session-policy: >-
+            {"Version":"2012-10-17","Statement":[
+              {"Effect":"Allow","Action":"s3:GetObject","Resource":[
+                "arn:aws:s3:::${{ vars.ARTIFACTS_BUCKET }}/staging-passed/${{ github.sha }}.json",
+                "arn:aws:s3:::${{ vars.ARTIFACTS_BUCKET }}/releases/${{ inputs.tag }}/release.json"]},
+              {"Effect":"${{ inputs.rollback && 'Deny' || 'Allow' }}","Action":"s3:PutObject",
+               "Resource":"arn:aws:s3:::${{ vars.ARTIFACTS_BUCKET }}/releases/${{ inputs.tag }}/*"}
+            ]}
+
+      - name: Check main ancestry and staging or release evidence
+        id: gate
+        env:
+          ROLLBACK: ${{ inputs.rollback }}
+        run: |
+          args=(--tag "$TAG")
+          if [[ "$ROLLBACK" == true ]]; then args+=(--rollback); fi
+          python scripts/release_gate.py "${args[@]}"
+
+      - name: Test the exact commit to deploy
+        env:
+          VERSION_SHA: ${{ steps.gate.outputs.sha }}
+        run: |
+          git checkout --detach "$VERSION_SHA"
+          python -m pip install -r requirements-dev.txt
+          python -m pytest -q
+
+      - name: Deploy prod bundle
+        env:
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_AUTH_TYPE: pat
+        run: |
+          set -euo pipefail
+          : "${DATABRICKS_TOKEN:?Missing prod token}"
+          databricks bundle validate -t prod
+          databricks bundle deploy -t prod
+          databricks bundle summary -t prod -o json | jq '{bundle, resources: {jobs: .resources.jobs | map_values({id}), pipelines: .resources.pipelines | map_values({id})}}' > "$RUNNER_TEMP/bundle-summary.json"
+
+      - name: Archive release and write manifest last
+        if: inputs.rollback == false
+        run: |
+          set -euo pipefail
+          archive() {
+            aws s3api put-object --bucket "$ARTIFACTS" --key "releases/$TAG/$1" --body "$2"
+          }
+          archive bundle-summary.json "$RUNNER_TEMP/bundle-summary.json"
+          for wheel in dist/*.whl; do archive "$wheel" "$wheel"; done
+          jq -n --arg tag "$TAG" --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+            '{tag:$tag, sha:$sha, run_id:$run}' > "$RUNNER_TEMP/release.json"
+          archive release.json "$RUNNER_TEMP/release.json"
+
+      - name: Report deployment
+        run: echo "Deployed $TAG at $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"

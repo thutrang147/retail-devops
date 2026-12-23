@@ -1,0 +1,115 @@
+name: CD Staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      test_data:
+        description: "Staging sample (bad writes invalid rows and requires cleanup)"
+        type: choice
+        required: true
+        default: good
+        options: [good, bad]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: databricks-free-edition
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-python
+        with:
+          mode: test
+      - run: python -m pytest -q
+
+  staging:
+    needs: verify
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LANDING: ${{ vars.LANDING_BUCKET }}
+      SERVING: ${{ vars.SERVING_BUCKET }}
+      ARTIFACTS: ${{ vars.ARTIFACTS_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify lab destinations
+        env:
+          HOST: ${{ vars.DATABRICKS_HOST }}
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          set -euo pipefail
+          [[ "$HOST" == https://dbc-89b17cea-6dd2.cloud.databricks.com ]]
+          [[ "$ROLE" == arn:aws:iam::541253215789:role/de-lab-devops-databrick-github ]]
+          [[ "$REGION" == us-east-1 ]]
+          [[ "$LANDING" == trangntt343-retail-devops-landing ]]
+          [[ "$SERVING" == trangntt343-retail-devops-serving ]]
+          [[ "$ARTIFACTS" == trangntt343-retail-devops-artifacts ]]
+
+      - uses: ./.github/actions/setup-env
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          duration-seconds: '1800'
+          session-policy: >-
+            {"Version":"2012-10-17","Statement":[
+              {"Effect":"Allow","Action":"s3:ListBucket","Resource":"arn:aws:s3:::${{ vars.LANDING_BUCKET }}",
+               "Condition":{"StringEquals":{"s3:prefix":"orders/staging/"}}},
+              {"Effect":"Allow","Action":["s3:GetObject","s3:PutObject"],
+               "Resource":"arn:aws:s3:::${{ vars.LANDING_BUCKET }}/orders/staging/*"},
+              {"Effect":"Allow","Action":"s3:PutObject","Resource":[
+                "arn:aws:s3:::${{ vars.SERVING_BUCKET }}/staging/gold_daily_sales/*",
+                "arn:aws:s3:::${{ vars.ARTIFACTS_BUCKET }}/staging-passed/${{ github.sha }}.json"]}
+            ]}
+
+      - name: Deploy and test staging
+        shell: bash
+        env:
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_AUTH_TYPE: pat
+          TEST_DATA: ${{ inputs.test_data || 'good' }}
+        run: |
+          set -euo pipefail
+          case "$TEST_DATA" in
+            good) sample=tests/data/orders_sample.csv ;;
+            bad) sample=tests/data/orders_bad.csv ;;
+            *) echo "::error::Unknown staging sample"; exit 1 ;;
+          esac
+          : "${DATABRICKS_TOKEN:?Missing staging token}"
+          databricks current-user me >/dev/null
+          databricks bundle validate -t staging
+          databricks bundle deploy -t staging
+          aws s3api put-object --bucket "$LANDING" --body "$sample" \
+            --key "orders/staging/run_${GITHUB_RUN_ID}_${TEST_DATA}.csv"
+          python scripts/sync_s3_to_volume.py --bucket "$LANDING" --env staging
+          databricks bundle run orders_job -t staging
+          if [[ "$TEST_DATA" == bad ]]; then
+            echo "::error::Bad sample passed the quality gate. Check cumulative drop rate and reset staging."
+            exit 1
+          fi
+          python scripts/export_gold_to_s3.py --bucket "$SERVING" --env staging
+
+      - name: Record successful staging commit
+        if: success() && inputs.test_data != 'bad'
+        run: |
+          jq -n --arg sha "$GITHUB_SHA" --arg run_id "$GITHUB_RUN_ID" \
+            '{sha: $sha, run_id: $run_id}' > "$RUNNER_TEMP/staging.json"
+          aws s3api put-object --bucket "$ARTIFACTS" --key "staging-passed/$GITHUB_SHA.json" \
+            --body "$RUNNER_TEMP/staging.json"

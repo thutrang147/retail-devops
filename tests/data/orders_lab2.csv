@@ -1,0 +1,6 @@
+order_id,customer_id,order_status,order_purchase_timestamp,amount
+o-0011,c-011,delivered,2026-12-04 15:00:00,36.00
+o-0012,c-012,DELIVERED,2026-12-05 09:00:00,80.00
+o-0013,c-013,delivered,2026-12-05 10:00:00,20.00
+o-0014,c-014,shipped,2026-12-05 11:00:00,50.00
+o-0015,c-015,cancelled,2026-12-05 12:00:00,70.00

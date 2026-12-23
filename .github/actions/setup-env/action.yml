@@ -1,0 +1,45 @@
+name: Setup deployment environment
+description: Install Python and Databricks CLI, then assume a scoped AWS role via OIDC
+inputs:
+  duration-seconds:
+    description: AWS session duration in seconds
+    default: '900'
+  aws-region:
+    description: AWS region
+    required: true
+  role-arn:
+    description: AWS role trusted by GitHub Actions
+    required: true
+  session-policy:
+    description: IAM policy limiting this session to the caller's operations
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-python
+      with:
+        mode: deploy
+
+    - uses: databricks/setup-cli@v1.32.0
+
+    - name: Verify deployment tools
+      shell: bash
+      run: |
+        python -c 'import boto3, databricks.sdk, build'
+        databricks --version
+
+    - name: Require a session policy
+      shell: bash
+      env:
+        POLICY: ${{ inputs.session-policy }}
+      run: |
+        jq -se 'length == 1 and (.[0] | .Version == "2012-10-17" and (.Statement | type == "array" and length > 0))' <<< "$POLICY" >/dev/null
+
+    - name: Assume class role via OIDC
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ inputs.role-arn }}
+        aws-region: ${{ inputs.aws-region }}
+        role-session-name: deployment-${{ github.run_id }}
+        role-duration-seconds: ${{ inputs.duration-seconds }}
+        inline-session-policy: ${{ inputs.session-policy }}

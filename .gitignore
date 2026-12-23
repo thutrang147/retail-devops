@@ -6,3 +6,25 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Python build artifacts
+build/
+dist/
+*.egg-info/
+
+# Databricks local deployment state
+.databricks/
+
+# Generated AWS configurations
+aws/policies/out/
+
+# AWS local credentials
+.aws/
+
+# Testing and linting
+.ruff_cache/
+.coverage
+htmlcov/
+
+# IDE
+.idea/

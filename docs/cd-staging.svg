@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="280" viewBox="0 0 740 280"
+     role="img" aria-labelledby="title description">
+  <title id="title">Luồng CD staging sau khi merge</title>
+  <desc id="description">Sau khi merge vào main, CD chạy test, deploy staging rồi đưa CSV từ S3 vào Volume. Job xử lý dữ liệu và kiểm tra Gold. Khi job đạt, runner xuất Gold và ghi marker cho đúng commit.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#42566b"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #162e43; text-anchor: middle; }
+      .heading { font-size: 18px; font-weight: 700; text-anchor: start; }
+      .label { font-size: 16px; font-weight: 600; }
+      .detail { font-size: 14px; }
+      .edge { fill: none; stroke: #42566b; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="740" height="280" fill="white"/>
+
+  <g aria-label="Chuẩn bị staging sau khi merge vào main">
+    <rect x="12" y="12" width="716" height="117" rx="10" fill="#eef2fc"/>
+    <text class="heading" x="26" y="38">Chuẩn bị staging sau khi merge vào main</text>
+    <g>
+      <rect x="26" y="49" width="211" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="131.5" y="67">Đăng nhập và chạy test</text>
+      <text class="detail" x="131.5" y="87">Xác thực qua AWS</text>
+      <text class="detail" x="131.5" y="107">Chạy pytest</text>
+    </g>
+    <path class="edge" d="M237 82 h26"/>
+    <g>
+      <rect x="265" y="49" width="210" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="370" y="67">Deploy bundle staging</text>
+      <text class="detail" x="370" y="87">Schema retail_stg</text>
+      <text class="detail" x="370" y="107">Pipeline và job staging</text>
+    </g>
+    <path class="edge" d="M475 82 h26"/>
+    <g>
+      <rect x="503" y="49" width="211" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="608.5" y="67">Nạp dữ liệu thử</text>
+      <text class="detail" x="608.5" y="87">Upload CSV lên S3 landing</text>
+      <text class="detail" x="608.5" y="107">Sync vào Volume staging</text>
+    </g>
+  </g>
+
+    <path class="edge" d="M370 129 v20"/>
+
+  <g aria-label="Kiểm tra dữ liệu và ghi kết quả">
+    <rect x="12" y="151" width="716" height="117" rx="10" fill="#f1f5f8"/>
+    <text class="heading" x="26" y="177">Kiểm tra dữ liệu và ghi kết quả</text>
+    <g>
+      <rect x="26" y="188" width="211" height="66" rx="5" fill="#e7f5f2" stroke="#879bac"/>
+      <text class="label" x="131.5" y="216">Chạy orders_job</text>
+      <text class="detail" x="131.5" y="236">Pipeline rồi validate_gold</text>
+    </g>
+    <path class="edge" d="M237 221 h26"/>
+    <g>
+      <rect x="265" y="188" width="210" height="66" rx="5" fill="#fcf3e5" stroke="#879bac"/>
+      <text class="label" x="370" y="216">Xuất Gold khi job đạt</text>
+      <text class="detail" x="370" y="236">Runner ghi vào S3 serving</text>
+    </g>
+    <path class="edge" d="M475 221 h26"/>
+    <g>
+      <rect x="503" y="188" width="211" height="66" rx="5" fill="#fcf3e5" stroke="#879bac"/>
+      <text class="label" x="608.5" y="206">Đánh dấu commit đạt</text>
+      <text class="detail" x="608.5" y="226">Ghi marker vào S3 artifacts</text>
+      <text class="detail" x="608.5" y="246">staging-passed/&lt;sha&gt;.json</text>
+    </g>
+  </g>
+</svg>

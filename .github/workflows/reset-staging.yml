@@ -1,0 +1,88 @@
+name: Reset staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview files without deleting or refreshing
+        type: boolean
+        default: true
+        required: true
+      confirmation:
+        description: Type RESET STAGING to remove bad samples and rebuild staging tables
+        type: string
+        required: false
+
+concurrency:
+  group: databricks-free-edition
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  reset:
+    if: github.ref == 'refs/heads/main'
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check staging boundaries
+        shell: bash
+        env:
+          REGION: ${{ vars.AWS_REGION }}
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          HOST: ${{ vars.DATABRICKS_HOST }}
+          BUCKET: ${{ vars.LANDING_BUCKET }}
+          PREVIEW: ${{ inputs.dry_run }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -eu
+          [[ "$REGION" == us-east-1 ]]
+          [[ "$ROLE" == arn:aws:iam::541253215789:role/de-lab-devops-databrick-github ]]
+          [[ "$HOST" == https://dbc-89b17cea-6dd2.cloud.databricks.com ]]
+          [[ "$BUCKET" == trangntt343-retail-devops-landing ]]
+          if [[ "$PREVIEW" != true && ( "$PREVIEW" != false || "$CONFIRMATION" != "RESET STAGING" ) ]]; then
+            echo "::error::Select dry run or type RESET STAGING"
+            exit 1
+          fi
+
+      - uses: ./.github/actions/setup-env
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          session-policy: >-
+            {"Version":"2012-10-17","Statement":[
+              {"Effect":"Allow","Action":"s3:ListBucket","Resource":"arn:aws:s3:::${{ vars.LANDING_BUCKET }}",
+               "Condition":{"StringEquals":{"s3:prefix":"orders/staging/"}}},
+              {"Effect":"${{ inputs.dry_run && 'Deny' || 'Allow' }}","Action":"s3:DeleteObject",
+               "Resource":"arn:aws:s3:::${{ vars.LANDING_BUCKET }}/orders/staging/run_*_bad.csv"}
+            ]}
+
+      - name: Inspect or clean staging samples
+        env:
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_AUTH_TYPE: pat
+          PREVIEW: ${{ inputs.dry_run }}
+          BUCKET: ${{ vars.LANDING_BUCKET }}
+        run: |
+          set -euo pipefail
+          databricks bundle summary -t staging -o json | jq -e '
+            .bundle.target == "staging" and
+            .resources.schemas.sales_schema.name == "retail_stg" and
+            .resources.pipelines.orders_pipeline.id != null and
+            .resources.pipelines.orders_pipeline.configuration.landing_path == "/Volumes/workspace/retail_landing/orders_raw/staging/"
+          ' >/dev/null
+          if [[ "$PREVIEW" == true ]]; then
+            python scripts/reset_staging.py
+          else
+            python scripts/reset_staging.py --apply
+            databricks bundle run orders_pipeline -t staging --full-refresh-all
+            databricks bundle run orders_job -t staging
+          fi

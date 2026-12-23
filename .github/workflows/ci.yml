@@ -2,31 +2,78 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "feature/**"
+
   pull_request:
-    branches: [main]
+    branches:
+      - main
+
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup test environment
+        uses: ./.github/actions/setup-python
         with:
-          python-version: '3.11'
-          cache: pip
-      - name: Install dependencies
-        run: python -m pip install -r requirements.txt
-      - name: Run ETL unit tests
-        run: pytest -q
-      - name: Write workflow summary
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: |
-          echo '## Retail ETL CI' >> "$GITHUB_STEP_SUMMARY"
-          echo "- Status: $JOB_STATUS" >> "$GITHUB_STEP_SUMMARY"
-          echo '- Check: `pytest -q`' >> "$GITHUB_STEP_SUMMARY"
+          python-version: ${{ matrix.python-version }}
+          mode: test
+
+      - name: Show Python version
+        run: python --version
+
+      - name: Lint source code
+        run: python -m ruff check src tests scripts
+
+      - name: Run unit tests
+        run: python -m pytest -v
+
+  build:
+    name: build
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup build environment
+        uses: ./.github/actions/setup-python
+        with:
+          mode: build
+
+      - name: Build Python wheel
+        run: python -m build --wheel
+
+      - name: Show build output
+        run: ls -lh dist/
+
+      - name: Upload Python wheel
+        uses: actions/upload-artifact@v7
+        with:
+          name: retail-devops-wheel-${{ github.sha }}
+          path: dist/*.whl
+          retention-days: 7
+          if-no-files-found: error
