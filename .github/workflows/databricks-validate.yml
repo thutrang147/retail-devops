@@ -1,0 +1,55 @@
+name: Databricks Validation
+
+on:
+  push:
+    branches: [feature/databricks-pipeline]
+    paths:
+      - .github/workflows/databricks-validate.yml
+      - databricks.yml
+      - resources/*.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle-validate:
+    if: github.ref == 'refs/heads/feature/databricks-pipeline' || github.ref == 'refs/heads/main'
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: databricks/setup-cli@v1.32.0
+      - name: Verify staging identity and validate targets
+        shell: bash
+        env:
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_AUTH_TYPE: pat
+        run: |
+          set -euo pipefail
+          echo '### Databricks validation' >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$DATABRICKS_HOST" != 'https://dbc-89b17cea-6dd2.cloud.databricks.com' ]]; then
+            echo '::error::Check staging variable DATABRICKS_HOST (no trailing slash)'
+            exit 1
+          fi
+          if [[ -z "$DATABRICKS_TOKEN" ]]; then
+            echo '::error::Missing staging secret DATABRICKS_TOKEN'
+            exit 1
+          fi
+          databricks current-user me --output json > /dev/null
+          echo '- Authentication OK' >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          for target in dev staging prod; do
+            echo "Validating $target"
+            if databricks bundle validate -t "$target"; then
+              echo "- $target OK" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- $target FAILED" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+          done
+          exit "$failed"
