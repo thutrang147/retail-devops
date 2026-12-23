@@ -11,6 +11,8 @@ concurrency:
 jobs:
   release:
     uses: ./.github/workflows/deploy-prod.yml
+    # Reusable workflows only receive secrets the caller passes, even with environment: prod.
+    secrets: inherit
     with:
       tag: ${{ github.ref_name }}
       rollback: false
