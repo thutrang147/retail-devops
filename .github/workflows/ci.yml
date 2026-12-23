@@ -17,9 +17,14 @@ permissions:
 
 jobs:
   test:
-    name: test
+    name: test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
       - name: Checkout source code
@@ -28,7 +33,11 @@ jobs:
       - name: Setup test environment
         uses: ./.github/actions/setup-python
         with:
+          python-version: ${{ matrix.python-version }}
           mode: test
+
+      - name: Show Python version
+        run: python --version
 
       - name: Lint source code
         run: python -m ruff check src tests scripts
