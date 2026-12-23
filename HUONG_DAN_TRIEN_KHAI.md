@@ -856,6 +856,7 @@ Các bước dọn dẹp dưới đây áp dụng cho tài nguyên bạn đã t�
 | 25 | `git commit` báo `No module named pytest` | Git hook chạy khi venv chưa bật | Bật venv (`.\.venv\Scripts\Activate.ps1`) rồi commit lại |
 | 26 | Bước 12 không kích hoạt lỗi quality gate | Bronze chứa nhiều dòng tốt từ các lần chạy trước | Chạy **Reset staging**, chạy CD một lần với `good`, sau đó chạy với `bad` |
 | 27 | `preflight.py` báo host sai định dạng | Còn `/` ở cuối hoặc dán kèm đường dẫn `/?o=...` | Chỉ giữ phần `https://dbc-....cloud.databricks.com` |
+| 28 | Release/Rollback prod báo `Missing prod token` dù secret đã lưu trong environment `prod` | Caller gọi `deploy-prod.yml` dạng reusable workflow mà thiếu `secrets: inherit`. Biến `vars.*` vẫn đọc được nên dễ nhầm. | Thêm `secrets: inherit` dưới `uses:` trong `release.yml` và `rollback.yml`. Tag cũ vẫn chạy workflow cũ, nên phải tag phiên bản mới. |
 
 Mẹo debug chung:
 
