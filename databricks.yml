@@ -12,7 +12,7 @@ include:
 
 workspace:
   # >>> BƯỚC 2.2 TRONG HƯỚNG DẪN: thay bằng URL workspace Free Edition của bạn (không có "/" ở cuối) <<<
-  host: https://dbc-89b17cea-6dd2.cloud.databricks.com/
+  host: https://dbc-89b17cea-6dd2.cloud.databricks.com
 
 artifacts:
   retail_devops_whl:
