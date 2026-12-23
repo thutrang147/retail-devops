@@ -1,0 +1,79 @@
+name: AWS Preflight
+
+on:
+  push:
+    branches: [feature/databricks-pipeline]
+    paths: [.github/workflows/aws-preflight.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 5
+    env:
+      LANDING: ${{ vars.LANDING_BUCKET }}
+      ARTIFACTS: ${{ vars.ARTIFACTS_BUCKET }}
+      SERVING: ${{ vars.SERVING_BUCKET }}
+      SECRET_NAME: ${{ vars.DATABRICKS_SECRET_NAME }}
+    steps:
+      - name: Verify lab variables
+        env:
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          set -eu
+          check() {
+            if [[ "${!1:-}" != "$2" ]]; then
+              echo "::error::Check $1 in GitHub Variables"
+              exit 1
+            fi
+          }
+          check REGION us-east-1
+          check ROLE arn:aws:iam::541253215789:role/de-lab-devops-databrick-github
+          check LANDING trangntt343-retail-devops-landing
+          check ARTIFACTS trangntt343-retail-devops-artifacts
+          check SERVING trangntt343-retail-devops-serving
+          check SECRET_NAME retail-devops/trangntt343/databricks
+
+      - name: Assume class role via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: preflight-${{ github.run_id }}
+          role-duration-seconds: 900
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[
+              {"Effect":"Allow","Action":"s3:ListBucket","Resource":[
+                "arn:aws:s3:::${{ vars.LANDING_BUCKET }}",
+                "arn:aws:s3:::${{ vars.ARTIFACTS_BUCKET }}",
+                "arn:aws:s3:::${{ vars.SERVING_BUCKET }}"]},
+              {"Effect":"Allow","Action":"secretsmanager:GetSecretValue",
+               "Resource":"arn:aws:secretsmanager:us-east-1:541253215789:secret:${{ vars.DATABRICKS_SECRET_NAME }}-??????"}
+            ]}
+
+      - name: Verify assumed identity
+        run: aws sts get-caller-identity --query Arn --output text
+
+      - name: Check buckets
+        run: |
+          set -eu
+          for bucket in "$LANDING" "$ARTIFACTS" "$SERVING"; do
+            echo "Checking $bucket"
+            aws s3api head-bucket --bucket "$bucket" --expected-bucket-owner 541253215789
+          done
+
+      - name: Check training secret access
+        run: |
+          aws secretsmanager get-secret-value --secret-id "$SECRET_NAME" --query VersionId --output text >/dev/null
+
+      - name: Report result
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: echo "### AWS staging preflight — $STATUS" >> "$GITHUB_STEP_SUMMARY"
