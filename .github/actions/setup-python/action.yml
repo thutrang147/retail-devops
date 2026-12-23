@@ -1,0 +1,53 @@
+name: Setup Python Environment
+
+description: Setup Python and install project dependencies
+
+inputs:
+  python-version:
+    description: Python version to install
+    required: false
+    default: "3.11"
+
+  mode:
+    description: Dependency installation mode
+    required: false
+    default: "test"
+
+runs:
+  using: composite
+
+  steps:
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+        cache: pip
+        cache-dependency-path: |
+          requirements-ci.txt
+          requirements-dev.txt
+
+    - name: Install dependencies
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+      run: |
+        case "$MODE" in
+          test)
+            python -m pip install \
+              -r requirements-ci.txt \
+              -r requirements-dev.txt
+            ;;
+          build)
+            python -m pip install build
+            ;;
+          *)
+            echo "Unsupported mode: $MODE"
+            exit 1
+            ;;
+        esac
+
+    - name: Verify Python environment
+      shell: bash
+      run: |
+        python --version
+        python -m pip --version
