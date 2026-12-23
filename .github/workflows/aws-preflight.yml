@@ -3,7 +3,10 @@ name: AWS Preflight
 on:
   push:
     branches: [feature/databricks-pipeline]
-    paths: [.github/workflows/aws-preflight.yml]
+    paths:
+      - .github/workflows/aws-preflight.yml
+      - .github/actions/setup-env/action.yml
+      - .github/actions/setup-python/action.yml
   workflow_dispatch:
 
 permissions:
@@ -40,14 +43,16 @@ jobs:
           check SERVING trangntt343-retail-devops-serving
           check SECRET_NAME retail-devops/trangntt343/databricks
 
-      - name: Assume class role via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
+      - uses: actions/checkout@v4
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          persist-credentials: false
+
+      - name: Setup deployment environment
+        uses: ./.github/actions/setup-env
+        with:
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-          role-session-name: preflight-${{ github.run_id }}
-          role-duration-seconds: 900
-          inline-session-policy: >-
+          session-policy: >-
             {"Version":"2012-10-17","Statement":[
               {"Effect":"Allow","Action":"s3:ListBucket","Resource":[
                 "arn:aws:s3:::${{ vars.LANDING_BUCKET }}",

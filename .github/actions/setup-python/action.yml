@@ -37,6 +37,9 @@ runs:
               -r requirements-ci.txt \
               -r requirements-dev.txt
             ;;
+          deploy)
+            python -m pip install -r requirements-ci.txt build
+            ;;
           build)
             python -m pip install build
             ;;
