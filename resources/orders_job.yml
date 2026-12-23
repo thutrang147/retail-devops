@@ -3,6 +3,7 @@ resources:
   jobs:
     orders_job:
       name: retail_orders_job_${bundle.target}
+      description: "Refresh the ${bundle.target} orders pipeline and validate daily sales before export."
       max_concurrent_runs: 1
       tags:
         project: retail_devops
