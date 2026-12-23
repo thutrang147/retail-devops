@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="280" viewBox="0 0 740 280"
+     role="img" aria-labelledby="title description">
+  <title id="title">Release phiên bản mới và rollback về phiên bản đã phát hành</title>
+  <desc id="description">Release v1.1.0 nâng ngưỡng lên 0.10. Để quay về 0.05, chọn tag v1.0.0 trong Rollback prod và duyệt. Workflow kiểm tra release.json trên S3 trước khi deploy lại bundle của tag.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#42566b"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #162e43; text-anchor: middle; }
+      .heading { font-size: 18px; font-weight: 700; text-anchor: start; }
+      .label { font-size: 16px; font-weight: 600; }
+      .detail { font-size: 14px; }
+      .edge { fill: none; stroke: #42566b; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="740" height="280" fill="white"/>
+
+  <g aria-label="Phát hành v1.1.0 với ngưỡng 0.10">
+    <rect x="12" y="12" width="716" height="117" rx="10" fill="#eef2fc"/>
+    <text class="heading" x="26" y="38">Phát hành v1.1.0 với ngưỡng 0.10</text>
+    <g>
+      <rect x="26" y="49" width="211" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="131.5" y="67">Đổi max_drop_rate</text>
+      <text class="detail" x="131.5" y="87">Commit trên feature/threshold</text>
+      <text class="detail" x="131.5" y="107">Push và mở pull request</text>
+    </g>
+    <path class="edge" d="M237 82 h26"/>
+    <g>
+      <rect x="265" y="49" width="210" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="370" y="77">Merge vào main</text>
+      <text class="detail" x="370" y="97">Chờ CD staging thành công</text>
+    </g>
+    <path class="edge" d="M475 82 h26"/>
+    <g>
+      <rect x="503" y="49" width="211" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="608.5" y="67">Release v1.1.0</text>
+      <text class="detail" x="608.5" y="87">Đẩy tag và duyệt prod</text>
+      <text class="detail" x="608.5" y="107">Ngưỡng mới 0.10</text>
+    </g>
+  </g>
+
+    <path class="edge" d="M370 129 v20"/>
+
+  <g aria-label="Rollback prod về v1.0.0">
+    <rect x="12" y="151" width="716" height="117" rx="10" fill="#eef2fc"/>
+    <text class="heading" x="26" y="177">Rollback prod về v1.0.0</text>
+    <g>
+      <rect x="26" y="188" width="211" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="131.5" y="216">Chọn tag v1.0.0</text>
+      <text class="detail" x="131.5" y="236">Chạy Rollback prod và duyệt</text>
+    </g>
+    <path class="edge" d="M237 221 h26"/>
+    <g>
+      <rect x="265" y="188" width="210" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="370" y="206">Xác minh release trên S3</text>
+      <text class="detail" x="370" y="226">releases/v1.0.0/release.json</text>
+      <text class="detail" x="370" y="246">Thiếu file thì dừng</text>
+    </g>
+    <path class="edge" d="M475 221 h26"/>
+    <g>
+      <rect x="503" y="188" width="211" height="66" rx="5" fill="white" stroke="#879bac"/>
+      <text class="label" x="608.5" y="216">Deploy lại bundle của tag</text>
+      <text class="detail" x="608.5" y="236">Ngưỡng trở về 0.05</text>
+    </g>
+  </g>
+</svg>

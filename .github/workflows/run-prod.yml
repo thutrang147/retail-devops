@@ -1,0 +1,63 @@
+name: Run prod
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        type: string
+        description: Type RUN PROD to process orders and publish Gold
+        required: true
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: databricks-free-edition
+  cancel-in-progress: false
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'RUN PROD'
+    environment: prod
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LANDING: ${{ vars.LANDING_BUCKET }}
+      SERVING: ${{ vars.SERVING_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify production destinations
+        env:
+          HOST: ${{ vars.DATABRICKS_HOST }}
+          REGION: ${{ vars.AWS_REGION }}
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          set -eu
+          [[ "$LANDING" == trangntt343-retail-devops-landing ]]
+          [[ "$SERVING" == trangntt343-retail-devops-serving ]]
+          [[ "$HOST" == https://dbc-89b17cea-6dd2.cloud.databricks.com ]]
+          [[ "$REGION" == us-east-1 ]]
+          [[ "$ROLE" == arn:aws:iam::541253215789:role/de-lab-devops-databrick-github ]]
+      - uses: ./.github/actions/setup-env
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          duration-seconds: '1800'
+          session-policy: >-
+            {"Version":"2012-10-17","Statement":[
+              {"Effect":"Allow","Action":"s3:ListBucket","Resource":"arn:aws:s3:::${{ vars.LANDING_BUCKET }}",
+               "Condition":{"StringEquals":{"s3:prefix":"orders/prod/"}}},
+              {"Effect":"Allow","Action":"s3:GetObject","Resource":"arn:aws:s3:::${{ vars.LANDING_BUCKET }}/orders/prod/*"},
+              {"Effect":"Allow","Action":"s3:PutObject","Resource":"arn:aws:s3:::${{ vars.SERVING_BUCKET }}/prod/gold_daily_sales/*"}
+            ]}
+      - name: Sync orders, run deployed job and export only after validation
+        env:
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_AUTH_TYPE: pat
+        run: |
+          set -euo pipefail
+          : "${DATABRICKS_TOKEN:?Missing prod token}"
+          databricks bundle summary -t prod -o json | jq -e '.resources.jobs.orders_job.id != null and .resources.schemas.sales_schema.name == "retail_prod"' >/dev/null
+          python scripts/sync_s3_to_volume.py --bucket "$LANDING" --env prod
+          databricks bundle run orders_job -t prod
+          python scripts/export_gold_to_s3.py --bucket "$SERVING" --env prod

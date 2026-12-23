@@ -1,0 +1,16 @@
+name: Release prod
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: databricks-free-edition
+  cancel-in-progress: false
+jobs:
+  release:
+    uses: ./.github/workflows/deploy-prod.yml
+    with:
+      tag: ${{ github.ref_name }}
+      rollback: false
