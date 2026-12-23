@@ -20,6 +20,8 @@ jobs:
   rollback:
     if: github.ref == 'refs/heads/main' && inputs.confirmation == 'ROLLBACK PROD'
     uses: ./.github/workflows/deploy-prod.yml
+    # Reusable workflows only receive secrets the caller passes, even with environment: prod.
+    secrets: inherit
     with:
       tag: ${{ inputs.tag }}
       rollback: true

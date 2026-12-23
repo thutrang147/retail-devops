@@ -120,6 +120,7 @@ def test_composite_action_inputs_provided():
         for job in wf["jobs"].values():
             if "uses" in job:
                 assert job["uses"] == "./.github/workflows/deploy-prod.yml"
+                assert job.get("secrets") == "inherit", f"{name}: DATABRICKS_TOKEN sẽ rỗng nếu thiếu secrets: inherit"
                 inputs = load(job["uses"])[True]["workflow_call"]["inputs"]
                 assert {k for k, v in inputs.items() if v.get("required")} <= job["with"].keys()
                 continue
