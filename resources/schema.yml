@@ -1,0 +1,9 @@
+# Schema của từng môi trường do bundle quản lý.
+# Volume landing KHÔNG nằm ở đây: nó dùng chung cho 3 môi trường, được tạo 1 lần bằng
+# scripts/setup_landing.sql, để 'bundle destroy' không xoá dữ liệu nguồn.
+resources:
+  schemas:
+    sales_schema:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}
+      comment: "Retail sales - managed by DABs (${bundle.target})"

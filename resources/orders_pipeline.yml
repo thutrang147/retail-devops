@@ -1,0 +1,17 @@
+# Lakeflow Spark Declarative Pipeline - serverless (bắt buộc trên Free Edition).
+# Free Edition chỉ cho 1 pipeline ACTIVE mỗi loại -> các workflow GitHub dùng chung concurrency group.
+resources:
+  pipelines:
+    orders_pipeline:
+      name: retail_orders_pipeline_${bundle.target}
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.sales_schema.name}
+      serverless: true
+      channel: CURRENT
+      continuous: false
+      libraries:
+        - file:
+            path: ../src/pipelines/orders_pipeline.py
+      configuration:
+        bundle.sourcePath: ${workspace.file_path}/src
+        landing_path: /Volumes/${var.catalog}/retail_landing/orders_raw/${bundle.target}/
